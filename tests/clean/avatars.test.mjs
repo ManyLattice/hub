@@ -51,7 +51,7 @@ test("the Hub is a first-level row: the size of a specialist, the same ring, the
   // the ring is drawn by the picture rule that every typed row shares (.txt::before)
   assert.match(block, /\.srow\[data-clean-k\] > \.txt::before \{[^}]*box-shadow: inset 0 0 0 1px/);
   // without an icon of its own the Hub shows the hub's icon, not an empty tile; the emoji node under it is not seen
-  assert.ok(rules.some((l) => /\.srow\[data-clean-face\] > \.txt::before \{ background-image: url\("\/static\/favicon\/tab\.svg"\); \}/.test(l)));
+  assert.ok(rules.some((l) => /\.srow\[data-clean-face\] > \.txt::before \{ background-image: url\("\/static\/clean\/a\/hub\.png"\); \}/.test(l)));
   assert.ok(rules.some((l) => /\.srow:is\(\[style\*="--clean-face"\], \[data-clean-face\]\) \.nm > \.avatar \{ font-size: 0; color: transparent; \}/.test(l)));
   assert.match(js, /put\(r, "cleanFace", hubRow && !s\.icon && !u \? "1" : ""\)/);   // the hub's icon only when there is no head of its own to draw
 });
@@ -163,10 +163,15 @@ test("the characters come back when a picture loads after they were missing", as
 
 test("the Hub byline shows its own head, Core the hub's icon, the other authors a character", () => {
   assert.match(css, /\.byline\[data-clean="hub"\]:not\(\[data-clean-hub\]\) \.av \{ background: url\("\/static\/clean\/a\/hub\.png"\) center \/ cover var\(--c-head-bg\); \}/, "the Hub's byline before the page knows its session: its own head");
-  assert.match(css, /\.byline\[data-clean-hub="mark"\] \.av \{ background: url\("\/static\/favicon\/tab\.svg"\)/, "no head and no icon: the hub's icon, as in the list");
-  assert.match(css, /\.byline\[data-clean="core"\] \.av \{ background: url\("\/static\/favicon\/tab\.svg"\)/, "Core keeps the hub's icon");
+  assert.match(css, /\.byline\[data-clean-hub="mark"\] \.av \{ background: url\("\/static\/clean\/a\/hub\.png"\)/, "no head and no icon: the hub's icon, as in the list");
+  assert.match(css, /\.byline\[data-clean="core"\] \.av \{ background: url\("\/static\/clean\/a\/hub\.png"\)/, "Core keeps the hub's icon");
   assert.match(css, /\.byline \.av\[data-clean-av\] \{ background: var\(--clean-av\) center \/ cover var\(--c-head-bg\); \}/);
   assert.ok(!fs.existsSync(path.join(DIR, "avatar-hub.png")) && !fs.existsSync(path.join(DIR, "avatar-core.png")), "the hub has one icon");
+});
+
+test("Core, the Hub and a stopped session wear one logo: a/hub.png, not the tab favicon", () => {
+  assert.ok(!/favicon\/tab\.svg/.test(css), "no avatar of the theme is drawn from the favicon: next to the Hub's own head it is a second style of the same logo");
+  assert.match(css, /\.row\.sys\.stopped > \.g \{[^}]*url\("\/static\/clean\/a\/hub\.png"\)/, "the stopped row's avatar is the core's: the same logo");
 });
 
 test("the heads are cut out: the plate they were drawn on, #eaeaea, is one token under every place that draws one", () => {
@@ -206,7 +211,7 @@ test("the old 24px hub picture is only for the setting that is off; the row heig
   assert.ok(old.length >= 3);
   for (const l of old) assert.match(l, /:not\(\.th-clean-av\)/, l);
   // that picture is the hub's icon too
-  assert.match(css, /html\.th-clean:not\(\.th-clean-av\) \.list \.sgroup\.bare \.srow \.nm > \.avatar \{[^}]*background: url\("\/static\/favicon\/tab\.svg"\)/);
+  assert.match(css, /html\.th-clean:not\(\.th-clean-av\) \.list \.sgroup\.bare \.srow \.nm > \.avatar \{[^}]*background: url\("\/static\/clean\/a\/hub\.png"\)/);
   // the core erases our attributes on every snapshot: the Hub row must keep its 44 without data-clean-k, or the scroll is cut (keepList)
   assert.ok(rules.some((l) => /\.sgroup\.bare \.srow:not\(\[data-clean-d\], \.forks \.srow\) \{ min-height: 44px/.test(l)));
 });
