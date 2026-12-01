@@ -6621,6 +6621,46 @@ class PageInChrome(test_web.WebTest):
         self.assertEqual(got[4]["n"], 1)
         self.assertEqual((got[7]["eval"], got[8]["eval"]), ("alpha,fox,owl", "name"))
 
+    def test_catalog_newest_first_is_one_list_across_categories_by_the_day_added(self):
+        # owner request: sort plugins by release, "newest first": by the catalog's `added`, across categories, with the
+        # day on the row; an entry without the day goes after the dated ones
+        from unittest import mock
+        from modules.market import market
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w")
+        card = lambda name, hubs, **x: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
+                                        "kinds": ["page"], "missing": [], "hubs": hubs, **x}
+        found = [card("alpha", 0, added="2026-10-01", category="look"), card("owl", 4),
+                 card("fox", 1, added="2026-11-20", category="work")]
+        names = "[...document.querySelectorAll('.plugin-entry h4')].map((x) => x.textContent).join()"
+        with mock.patch.object(market.Market, "search", return_value=found):
+            got = self.page({"local": {"hub.settingsTab": "plugins", "hub.pluginSort": "newest"}},
+                            {"go": f"http://127.0.0.1:{self.port}/#/settings"}, {"wait": "owl"},
+                            {"eval": names}, {"eval": "document.querySelectorAll('.plugin-group-head').length"},
+                            {"eval": "[...document.querySelectorAll('.plugin-added')].map((x) => x.textContent).join('|')"},
+                            {"eval": "document.querySelector('.plugin-order').value"})
+        self.assertEqual(got[3]["eval"], "fox,alpha,owl")
+        self.assertEqual(got[4]["eval"], 0)
+        self.assertEqual(got[5]["eval"].count("added"), 2)
+        self.assertEqual(got[6]["eval"], "newest")
+
+    def test_catalog_without_days_offers_no_newest_first_and_sorts_by_popularity(self):
+        from unittest import mock
+        from modules.market import market
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w")
+        card = lambda name, hubs: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
+                                   "kinds": ["page"], "missing": [], "hubs": hubs}
+        found = [card("alpha", 0), card("owl", 4), card("fox", 1)]
+        names = "[...document.querySelectorAll('.plugin-entry h4')].map((x) => x.textContent).join()"
+        with mock.patch.object(market.Market, "search", return_value=found):
+            got = self.page({"local": {"hub.settingsTab": "plugins", "hub.pluginSort": "newest"}},
+                            {"go": f"http://127.0.0.1:{self.port}/#/settings"}, {"wait": "owl"},
+                            {"eval": names},
+                            {"eval": "[...document.querySelector('.plugin-order').options].map((o) => o.value).join()"},
+                            {"eval": "document.querySelector('.plugin-order').value"})
+        self.assertEqual(got[3]["eval"], "owl,fox,alpha")
+        self.assertEqual(got[4]["eval"], "popular,name")
+        self.assertEqual(got[5]["eval"], "popular")
+
     def test_every_select_draws_its_own_arrow_with_room_on_the_right(self):
         # owner report: the "Most popular first" arrow in the catalog is pressed against the right edge and sits crooked,
         # since the system arrow has no inset. Like .theme-pick in "Files": its own arrow, room on the right, vertically
