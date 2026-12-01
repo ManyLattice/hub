@@ -34,10 +34,11 @@ let kindBy = "all", catBy = "all", categoryBy = "all";  // kind, catalog and cat
 const SORT = "hub.pluginSort";
 let sortBy = (() => { try { return localStorage.getItem(SORT) || "popular"; } catch { return "popular"; } })();
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", locale);
-// newest: the day the entry came into its catalog (the catalog's `added`); entries without it go after the dated ones
+// rows under review by link carry the author's raw manifest: the day is read only from a catalog entry
+const dayOf = (p) => (p.mp && typeof p.added === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.added) ? p.added : "");
 const ORDER = {
   name: byName,
-  newest: (a, b) => (b.added || "").localeCompare(a.added || "") || (b.hubs || 0) - (a.hubs || 0) || byName(a, b),
+  newest: (a, b) => dayOf(b).localeCompare(dayOf(a)) || (b.hubs || 0) - (a.hubs || 0) || byName(a, b),
   popular: (a, b) => (b.hubs || 0) - (a.hubs || 0) || byName(a, b),
 };
 // a server or catalog without `added` (an older core still serving these files): no "Newest first", popularity instead
@@ -329,7 +330,7 @@ function catalogRow(p) {
   const page = (w) => w === RIGHT.page || w.startsWith(t("web.plugins.kind_page"));   // the page is marked below
   const meta = el("p", "plugin-meta", [...(p.mp ? entryRights(p) : KINDS(p)).filter((w) => !page(w)), p.version && `v${p.version}`]
     .filter(Boolean).join(" · "));
-  if (order() === "newest" && p.added) meta.append(" · ", el("span", "plugin-added", addedOn(p.added)));
+  if (order() === "newest" && dayOf(p)) meta.prepend(el("span", "plugin-added", addedOn(dayOf(p))), meta.textContent ? " · " : "");
   if (p.hubs) {
     const pop = el("span", "plugin-pop", t("web.plugins.hubs", { count: p.hubs }));
     pop.title = t("web.plugins.hubs_title");
@@ -733,7 +734,7 @@ export function pluginsSection() {
   for (const p of available || []) p.cat = p.link ? "" : author(p);
   const old = (available || []).filter((p) => !sources.has((p.repo || "").toLowerCase()) && !fromMp.has((p.repo || "").toLowerCase()));
   const rest = [...entries.filter((e) => !e.installed || e.type === "module"), ...old];
-  dated = rest.some((p) => p.added);
+  dated = rest.some(dayOf);
   // filters: category and kind — always; catalog — when there is more than one
   const cats = [...new Set([...(mp?.catalogs || []).filter((c) => !engineCat(c.name)).map((c) => c.name),
     ...rest.map((p) => p.cat).filter(Boolean)])].sort();

@@ -6622,26 +6622,43 @@ class PageInChrome(test_web.WebTest):
         self.assertEqual((got[7]["eval"], got[8]["eval"]), ("alpha,fox,owl", "name"))
 
     def test_catalog_newest_first_is_one_list_across_categories_by_the_day_added(self):
-        # owner request: sort plugins by release, "newest first": by the catalog's `added`, across categories, with the
-        # day on the row; an entry without the day goes after the dated ones
-        from unittest import mock
+        # the day comes only from a catalog entry: a row under review by link carries the author's raw manifest
+        from core import marketplaces
         from modules.market import market
+        from tests.test_marketplace import Catalog
+        cfg = os.path.join(self.state, "hub.json")
+        with open(cfg, "w") as f:
+            json.dump({}, f)
+        env = mock.patch.dict(os.environ, {"HUB_CONFIG": cfg})
+        env.start()
+        self.addCleanup(env.stop)
+        plugin = lambda name, **x: {"name": name, "source": f"./plugins/{name}", "description": "x",  # noqa: E731
+                                    "rights": {"page": True}, **x}
+        files = {f"plugins/{n}/hub-plugin.json": {"name": n, "web": "main.js", "version": "1.0.0"}
+                 for n in ("alpha", "fox", "owl")}
+        files.update({f"plugins/{n}/main.js": "export default function register() {}\n" for n in ("alpha", "fox", "owl")})
+        shop = Catalog(self, {"name": "shop", "plugins": [
+            plugin("alpha", added="2026-10-01", category="look"), plugin("owl", hubs=4),
+            plugin("fox", added="2026-11-20", category="work")]}, files)
+        marketplaces.add(self.state, cfg, shop.bare)
         self.ev("session.requested", "a", session_id="s-a", cwd="/w")
-        card = lambda name, hubs, **x: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
-                                        "kinds": ["page"], "missing": [], "hubs": hubs, **x}
-        found = [card("alpha", 0, added="2026-10-01", category="look"), card("owl", 4),
-                 card("fox", 1, added="2026-11-20", category="work")]
+        link = lambda name, added: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
+                                    "kinds": ["page"], "missing": [], "hubs": 0, "added": added}
+        found = [link("late", "2099-12-31"), link("odd", 5)]
         names = "[...document.querySelectorAll('.plugin-entry h4')].map((x) => x.textContent).join()"
-        with mock.patch.object(market.Market, "search", return_value=found):
+        with mock.patch.object(market.Market, "search", return_value=found), \
+                mock.patch.object(market.Market, "updates", return_value={}):
             got = self.page({"local": {"hub.settingsTab": "plugins", "hub.pluginSort": "newest"}},
-                            {"go": f"http://127.0.0.1:{self.port}/#/settings"}, {"wait": "owl"},
+                            {"go": f"http://127.0.0.1:{self.port}/#/settings"}, {"wait": "odd"},
                             {"eval": names}, {"eval": "document.querySelectorAll('.plugin-group-head').length"},
-                            {"eval": "[...document.querySelectorAll('.plugin-added')].map((x) => x.textContent).join('|')"},
-                            {"eval": "document.querySelector('.plugin-order').value"})
-        self.assertEqual(got[3]["eval"], "fox,alpha,owl")
+                            {"eval": "[...document.querySelectorAll('.plugin-meta')].filter((m) => m.firstChild?.className === 'plugin-added').length"},
+                            {"eval": "document.querySelector('.plugin-order').value"}, {"errors": 1500})
+        self.assertEqual(got[3]["eval"].split(",")[:2], ["fox", "alpha"])
+        self.assertEqual(sorted(got[3]["eval"].split(",")[2:]), ["late", "odd", "owl"])
         self.assertEqual(got[4]["eval"], 0)
-        self.assertEqual(got[5]["eval"].count("added"), 2)
+        self.assertEqual(got[5]["eval"], 2)                                # the day goes first on the row
         self.assertEqual(got[6]["eval"], "newest")
+        self.assertEqual(got[-1]["errors"], [])
 
     def test_catalog_without_days_offers_no_newest_first_and_sorts_by_popularity(self):
         from unittest import mock
@@ -6649,7 +6666,7 @@ class PageInChrome(test_web.WebTest):
         self.ev("session.requested", "a", session_id="s-a", cwd="/w")
         card = lambda name, hubs: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
                                    "kinds": ["page"], "missing": [], "hubs": hubs}
-        found = [card("alpha", 0), card("owl", 4), card("fox", 1)]
+        found = [{**card("alpha", 0), "added": "2026-10-01"}, card("owl", 4), card("fox", 1)]
         names = "[...document.querySelectorAll('.plugin-entry h4')].map((x) => x.textContent).join()"
         with mock.patch.object(market.Market, "search", return_value=found):
             got = self.page({"local": {"hub.settingsTab": "plugins", "hub.pluginSort": "newest"}},
