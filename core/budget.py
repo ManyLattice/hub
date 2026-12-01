@@ -341,13 +341,18 @@ def economize(st, run):
         run.update({k: v for k, v in pair.items() if k in ("model", "effort") and v})
 
 
+def held_runs(st):
+    """The requests the mode holds, in request order."""
+    return sorted(((n, r) for n, r in (st.get("runs") or {}).items()
+                   if r.get("state") == "queued" and label(r.get("why"), r.get("why_code"))),
+                  key=lambda kv: kv[1].get("ts") or 0)
+
+
 def card(st, data, tz):
     """The text for the hub: one card to the owner on entering economy and at the whole pool's switch threshold."""
     from core import owner
     at = lambda t: owner._local(t, tz).strftime("%d.%m %H:%M")   # noqa: E731
-    queued = sorted(((n, r) for n, r in (st.get("runs") or {}).items()
-                     if r.get("state") == "queued" and label(r.get("why"), r.get("why_code"))),
-                    key=lambda kv: kv[1].get("ts") or 0)
+    queued = held_runs(st)
     # the card is the core's words to the hub (core/coretext.py): the session reads the English, the owner his language
     items = [T("core.budget.queued_item", "{name} (from {by})").format(name=n, by=r.get("by") or BY_OWNER)
              for n, r in queued[:8]]
@@ -373,6 +378,17 @@ def card(st, data, tz):
     if data["mode"] == "owner":
         return CARD_POOL_WORD.format(why=why_of(data), when=when, queue=ql, buttons=CARD_BUTTONS)
     return CARD_ECONOMY.format(why=why_of(data), when=when, eta=eta, queue=ql, buttons=CARD_BUTTONS)
+
+
+def queued_card(st, ev, ctx):
+    """A request now waits on the mode: the card put off on entry (apply, the queue was empty) goes to the hub."""
+    b = st.get("budget") or {}
+    due = b.get("card_due")
+    if not due or not gate(st) or mode(st) not in ("economy", "owner") or not held_runs(st):
+        return
+    del b["card_due"]
+    ctx["notify"](ev, card(st, due, st["owner"].get("tz") or "UTC"))
+    b["card"] = f"m{ev['seq']}"
 
 
 def _held_by(st, data):
@@ -427,7 +443,7 @@ def apply(st, ev, data, ctx):
     # released from: no "economy is over", and back at the limit in the same episode no new card (2026-11-27: a card and
     # its withdrawal every half hour)
     was = b.get("released") or b.get("mode") or "normal"
-    card_msg = b.get("card")
+    card_msg, due = b.get("card"), b.get("card_due")
     st["budget"] = {k: data.get(k) for k in ("mode", "why", "until", "window", "account", "used")}
     if isinstance(data.get("why"), str):   # the reason's marks: the owner reads it in his language (why_of)
         coretext.put(st["budget"], "why", why_of(data))
@@ -436,12 +452,18 @@ def apply(st, ev, data, ctx):
         st["budget"]["released"] = was
     if card_msg and (data["mode"] != "normal" or released):
         st["budget"]["card"] = card_msg
+    if due and (data["mode"] != "normal" or released):
+        st["budget"]["card_due"] = due
     to = data["mode"]
     if to == was or released:
         return
     if to != "normal" and mode(st) is None:   # without mini-hubs there is no economy rule - and no card either
         return
     if to == "owner" or (to == "economy" and was == "normal" and gate(st)):   # without the gate economy holds nothing
+        if gate(st) and not held_runs(st):   # nothing to decide yet: the card goes with the first request it holds (queued_card)
+            st["budget"]["card_due"] = {k: v for k, v in data.items() if k != "channel"}
+            return
+        st["budget"].pop("card_due", None)
         ctx["notify"](ev, card(st, data, st["owner"].get("tz") or "UTC"))
         if gate(st):
             st["budget"]["card"] = f"m{ev['seq']}"
@@ -458,7 +480,7 @@ def apply(st, ev, data, ctx):
                             "of the active account's weekly limit an executor waits for the owner's word (hub task queue "
                             "— who waits). The economy card, if the owner has not answered yet — withdraw it (hub "
                             "question withdraw <qN>).").format(pct=round(BUDGET_OWNER_ONLY * 100)))
-    elif to == "normal":   # a card not yet answered - withdraw it
+    elif to == "normal" and card_msg:   # a card not yet answered - withdraw it
         ctx["notify"](ev, T("core.budget.economy_over",
                             "Limit economy is over ({why}): the executors' queue comes up by itself, in order and "
                             "within the ceilings. The economy card, if the owner has not answered yet — withdraw it (hub "

@@ -186,6 +186,8 @@ def reduce(state, event, known=None):
                                                                                               reason=f.get("reason")))
         if f is None or f.get("mode") != "replace":
             _apply(new, event, actions)
+            if (new.get("budget") or {}).get("card_due"):   # a request may wait on the mode by any path: run, wake, recount
+                budget.queued_card(new, event, {"notify": lambda e, text, **kw: _notify_hub(new, e, text, **kw)})
             if liaison.from_liaison(new, event.get("data") or {}):
                 busstate.echo_mark(new, event)   # what the liaison's turn did: is its result only an echo (_merged_into)
         if f is not None or "by" in event or event.get("type") == "core.rejected":
@@ -675,7 +677,7 @@ def _apply(st, ev, actions):
         if wait and (minihub.on(st, me) and not held or held and mode):
             pass   # a mini-hub raises many: room frees up by itself, nothing for the hub to decide (the queue number is
             #        in the hub task run output); those waiting on limit economy go in a card to the owner
-            #        (budget.mode), not one by one
+            #        (budget.queued_card), not one by one
         elif wait:
             _notify_hub(st, ev, RUN_QUEUED.format(name=name, by=raiser or WHO_OWNER_OF, n=executors.position(st, name),
                                                   wait=wait, task=run["task"][:200]))
