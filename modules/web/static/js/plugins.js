@@ -34,8 +34,10 @@ let kindBy = "all", catBy = "all", categoryBy = "all";  // kind, catalog and cat
 const SORT = "hub.pluginSort";
 let sortBy = (() => { try { return localStorage.getItem(SORT) || "popular"; } catch { return "popular"; } })();
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", locale);
-// rows under review by link carry the author's raw manifest: the day is read only from a catalog entry
-const dayOf = (p) => (p.mp && typeof p.added === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.added) ? p.added : "");
+// rows under review by link carry the author's raw manifest, any field included: the day is read only from rows
+// built here from the catalog
+const fromCatalog = new WeakSet();
+const dayOf = (p) => (fromCatalog.has(p) && typeof p.added === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.added) ? p.added : "");
 const ORDER = {
   name: byName,
   newest: (a, b) => dayOf(b).localeCompare(dayOf(a)) || (b.hubs || 0) - (a.hubs || 0) || byName(a, b),
@@ -727,6 +729,7 @@ export function pluginsSection() {
   const sources = new Set(mine.map((p) => (p.source || "").toLowerCase()).filter(Boolean));
   // the engines' catalogs (Claude Code, Codex) are not in the shared list: their plugins have a section of their own
   const entries = (mp?.entries || []).filter((e) => !engineCat(e.catalog)).map((e) => ({ ...e, mp: true, cat: e.catalog }));
+  for (const e of entries) fromCatalog.add(e);
   // by link: if the same repo is pinned in a connected catalog — one row, from the catalog (an unpinned entry cannot
   // be installed from the page — the row with code review stays)
   const fromMp = new Set(entries.filter((e) => e.pinned).map((e) => (e.repo || "").toLowerCase()).filter(Boolean));

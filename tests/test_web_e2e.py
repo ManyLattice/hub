@@ -6643,7 +6643,7 @@ class PageInChrome(test_web.WebTest):
         marketplaces.add(self.state, cfg, shop.bare)
         self.ev("session.requested", "a", session_id="s-a", cwd="/w")
         link = lambda name, added: {"name": name, "repo": f"bob/hub-plugin-{name}", "description": "x",  # noqa: E731
-                                    "kinds": ["page"], "missing": [], "hubs": 0, "added": added}
+                                    "kinds": ["page"], "missing": [], "hubs": 0, "added": added, "mp": True}
         found = [link("late", "2099-12-31"), link("odd", 5)]
         names = "[...document.querySelectorAll('.plugin-entry h4')].map((x) => x.textContent).join()"
         with mock.patch.object(market.Market, "search", return_value=found), \
@@ -6653,8 +6653,7 @@ class PageInChrome(test_web.WebTest):
                             {"eval": names}, {"eval": "document.querySelectorAll('.plugin-group-head').length"},
                             {"eval": "[...document.querySelectorAll('.plugin-meta')].filter((m) => m.firstChild?.className === 'plugin-added').length"},
                             {"eval": "document.querySelector('.plugin-order').value"}, {"errors": 1500})
-        self.assertEqual(got[3]["eval"].split(",")[:2], ["fox", "alpha"])
-        self.assertEqual(sorted(got[3]["eval"].split(",")[2:]), ["late", "odd", "owl"])
+        self.assertEqual(got[3]["eval"], "fox,alpha,owl,late,odd")
         self.assertEqual(got[4]["eval"], 0)
         self.assertEqual(got[5]["eval"], 2)                                # the day goes first on the row
         self.assertEqual(got[6]["eval"], "newest")
