@@ -189,7 +189,12 @@ function card(m) {
   const acts = el("div", "sec-row sec-acts");
   if (canCopy && m.login) acts.append(iconed(button(again("username") ? t("web.secrets.copy_again") : t("web.secrets.copy_login"),
     again("username") ? "primary" : "", () => copy(m.name, "username")), "person"));
-  acts.append(button(t("web.secrets.edit"), "", () => { form = { name: m.name, isNew: false, m }; error = said = ""; draw(); }));
+  acts.append(button(t("web.secrets.edit"), "", () => {
+    form = { name: m.name, isNew: false, m }; error = said = ""; draw();
+    const f = root.querySelector(".sec-form");
+    f?.scrollIntoView({ block: "nearest" });
+    f?.querySelector("input:not(:disabled)")?.focus({ preventScroll: true });
+  }));
   acts.append(button(t("web.secrets.remove"), "danger", () => {
     confirmDlg(t("web.secrets.remove_title", { name: m.name }), t("web.secrets.remove_text"), t("web.secrets.remove"),
       async () => { const r = await act("remove", { name: m.name }); if (!r.error) await load(true); else draw(); });

@@ -16291,6 +16291,23 @@ class PageInChrome(test_web.WebTest):
                     self.assertGreater(len(row), 1, row)
                     self.assertTrue(all(g >= 4 for g in row[:-1]), (theme, row))
 
+    def test_change_of_a_secret_low_in_the_list_brings_its_form_into_view(self):
+        items = json.dumps([{"name": f"key-{i}", "login": False, "sites": [], "commands": False, "note": "", "value": True,
+                             "last": None, "prev": [], "by": None} for i in range(30)])
+        vault = """(() => { const f = window.fetch; window.fetch = (u, o) => String(u) === '/api/secrets'
+          ? Promise.resolve(new Response(JSON.stringify({on: true, values: true, state: 'ok', unlocked: [], items: %s}),
+              {status: 200})) : f(u, o); })()""" % items
+        last = "[...document.querySelectorAll('.sec-card')].at(-1)"
+        got = self.page({"local": {"hub.settingsTab": "secrets"}}, {"go": "about:blank"},
+                        {"go": f"http://127.0.0.1:{self.port}/#/settings", "init": vault},
+                        {"until": "document.querySelectorAll('.sec-card').length === 30", "ms": 8000},
+                        {"eval": f"({last}.scrollIntoView(), {last}.querySelector('.sec-more-btn').click(), 1)"},
+                        {"eval": f"([...{last}.querySelectorAll('.sec-acts .btn')][0].click(), 1)"},
+                        {"until": "!!document.querySelector('.sec-form')", "ms": 8000},
+                        {"eval": """(() => { const r = document.querySelector('.sec-form').getBoundingClientRect();
+                          return [r.top >= 0 && r.top < innerHeight, !!document.activeElement.closest('.sec-form')]; })()"""})
+        self.assertEqual(got[-1]["eval"], [True, True])
+
     def test_public_open_settings_selects_a_plugin_tab_even_when_already_open(self):
         self.views_plugin()
         self.assertEqual(self.page({"eval": "typeof window.__viewsHub.openSettings"})[-1]["eval"], "function")
