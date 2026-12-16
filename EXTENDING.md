@@ -2436,6 +2436,13 @@ it answers 503 at once and closes; a connection silent for 60 s is closed (with 
   `reviewed`. Deprecated (`DEPRECATED`, until 2.0): `hub market`. In the snapshot each plugin (`plugins[]`) has
   `page_access` (`"full"` means it has page code: full access to the page, declared or not; otherwise `null`) and `market`
   (the name of the catalog it was installed from; no field means not from a catalog).
+- Giving and taking a tool: `POST /api/tools/grant {session, tool}` and `POST /api/tools/revoke {session, tool}` are the
+  owner's word, as `hub tools grant` and `hub tools revoke` in the terminal (`tools.granted` / `tools.revoked` with
+  `owner: true`, `channel: "web"`). 202 `{ok, text}` means the core accepted it: a free session restarts with the new set
+  now, a busy one after its turn, a sleeping or parked one when it wakes. The core's refusal is 409 `{error}` in its words
+  (a base tool every session has, a tool the session lacks or already has); a `tool` grant does not find in the hub's
+  catalog is 409, no `tool` is 400, an unknown session is 404. `GET /api/marketplaces` says which of the two this server
+  takes: `grant: true`, `revoke: true` (no field: an older server, use the terminal command).
 - The direction board (API 1.30): `GET /api/backlog?slug=<direction>` also returns `facts`, the core's facts about cards
   (`core/board.py`): `cards` `{TASK-N: {kind, …}}`: `working` (an executor is working on it: `who`, `gist`, `waiting`,
   `stuck`, `handed` out of `total`), `unsorted` (all linked ones handed in, and the lead or owner did not touch the status

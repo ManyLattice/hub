@@ -28,7 +28,7 @@ PLAIN = {
     "modules/files/paths.py", "modules/web/__init__.py", "modules/web/attach.py", "modules/web/busweb.py", "modules/web/instancesweb.py",
     "modules/web/modinfo.py", "modules/web/modmodel.py", "modules/web/modproxy.py", "modules/web/pagecache.py",
     "modules/web/preload.py", "modules/web/push.py", "modules/web/refusallog.py", "modules/web/server.py", "modules/web/settings.py",
-    "modules/web/stream_delta.py", "modules/web/stream_feed.py",
+    "modules/web/stream_delta.py", "modules/web/stream_feed.py", "modules/web/toolsweb.py",
     "platforms/__init__.py", "platforms/posix.py", "platforms/windows.py",
 }
 
