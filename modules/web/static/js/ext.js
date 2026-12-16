@@ -457,8 +457,11 @@ function saveSheetRecord(rec) {
     else localStorage.removeItem(SHEET_MEDIA);
   } catch { /* no storage: the next load starts with the sheets as listed */ }
 }
+// a sheet is the same one after its plugin changed: the tag of the folder in the address (/ext/<name>~<tag>/, extver.py) is
+// not a part of what it is known by, here and in first-paint.js
+const untagged = (href) => href.replace(/(\/ext\/[^/~]+)~[0-9a-f]{12}\//, "$1/");
 function setSheet(link, on) {
-  const href = link.getAttribute("href"), rec = sheetRecord();
+  const href = untagged(link.getAttribute("href")), rec = sheetRecord();
   sheetsAsked.add(href);
   if (on) { link.removeAttribute("media"); delete rec[href]; } else { link.media = "not all"; rec[href] = "not all"; }
   saveSheetRecord(rec);
@@ -470,7 +473,7 @@ function settleSheets(name) {
   const rec = sheetRecord();
   let changed = false;
   for (const l of document.querySelectorAll(`link[rel=stylesheet][data-plugin="${CSS.escape(name)}"]`)) {
-    const href = l.getAttribute("href");
+    const href = untagged(l.getAttribute("href"));
     if (sheetsAsked.has(href) || !(href in rec)) continue;
     if (l.getAttribute("media") === rec[href]) l.removeAttribute("media");
     delete rec[href]; changed = true;
@@ -481,8 +484,8 @@ function settleSheets(name) {
 // a plugin's stylesheet in <head>, once: the same address as the page's own <link> for a "css" entry of the plugin's record;
 // { on: false } turns the sheet off (media "not all") and keeps that for the next load, { on: true } turns it back on
 function attachStyle(name, href, opts) {
-  const full = new URL(href, document.baseURI).href;   // "./web/x.css" and "web/x.css" are the same sheet
-  let l = [...document.querySelectorAll("link[rel=stylesheet]")].find((x) => x.href === full);
+  const full = untagged(new URL(href, document.baseURI).href);   // "./web/x.css" and "web/x.css" are the same sheet
+  let l = [...document.querySelectorAll("link[rel=stylesheet]")].find((x) => untagged(x.href) === full);
   if (!l) {
     l = document.createElement("link");
     l.rel = "stylesheet"; l.href = href; l.dataset.plugin = name;

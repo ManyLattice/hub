@@ -14,6 +14,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
 
+from modules.web import extver  # noqa: E402
+
 POOL = re.compile(r"(?<![a-z])pool|free account|spare account", re.I)
 SECTIONS = ("accounts", "account", "codex_pool")   # the pool's own sections of the snapshot (null in a build without it)
 LOCAL = re.compile(r"https?://(?:127\.0\.0\.1|localhost)(?::\d+)?")
@@ -106,7 +108,7 @@ def text(s, work):
                           (real_home(), "/home/x"), (os.path.expanduser("~"), "/home/x")):
         if len(real) > 1:
             s = s.replace(real, neutral)
-    return LOCAL.sub("", s)
+    return extver.plain(LOCAL.sub("", s))   # the demo's plugin files lie under their plain addresses (bundle.files)
 
 
 URL = re.compile(r"https?://([a-z0-9-]+(?:\.[a-z0-9-]+)+)", re.I)

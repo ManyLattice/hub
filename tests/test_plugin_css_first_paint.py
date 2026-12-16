@@ -60,13 +60,43 @@ class PluginCss(PageInChrome):
         got = json.loads(self.load()[-1]["eval"])
         self.assertEqual((got["links"], got["now"]), (1, "333px"), got)
 
+    def test_a_sheet_switched_off_stays_off_and_single_after_the_folder_changed(self):
+        # the tag in the address changes with any file of the folder: the sheet is still the same one
+        from modules.web import extver
+        self.plugin(["web/narrow.css"])
+        path = os.path.join(self.state, "plug-narrow")
+        with open(os.path.join(path, "main.js")) as f:
+            code = f.read().replace("hub.addStyle('web/narrow.css');", "hub.addStyle('web/narrow.css', { on: false });")
+        with open(os.path.join(path, "main.js"), "w") as f:
+            f.write(code)
+        extver._seen.clear()
+        got = json.loads(self.load()[-1]["eval"])
+        self.assertEqual((got["now"], got["links"]), ("800px", 1), got)
+        with open(os.path.join(path, "data.json"), "w") as f:
+            f.write("{}")
+        extver._seen.clear()
+        got = json.loads(self.load()[-1]["eval"])
+        self.assertEqual((got["first"]["column"], got["now"], got["links"]), ("800px", "800px", 1), got)
+        # the folder changed between the page's <head> and its snapshot: one sheet, not two
+        real, asked = extver.base, []
+
+        def moving(name, folder):
+            asked.append(name)
+            return real(name, folder) if len(asked) < 6 else f"/ext/{name}~{'0' * 12}/"
+        with mock.patch.object(extver, "base", moving):
+            got = json.loads(self.load()[-1]["eval"])
+        self.assertEqual(got["links"], 1, got)
+
     def test_the_page_names_only_vetted_files_and_serves_them(self):
         self.plugin(["web/narrow.css", "../x.css", "/etc/a.css", "web/a b.css", "web/n.js", "web/narrow.css", 7, "web/ok-2.css"])
         code, body = self.req("GET", "/")
         links = re.findall(rb'<link rel="stylesheet" href="(/ext/[^"]+)" data-plugin="([^"]+)"', body)
-        # bundled Files, Flow and Tools name their own sheets too; voice control, off by default, names none
-        self.assertEqual(links, [(b"/ext/files/files.css", b"files"), (b"/ext/flow/flow.css", b"flow"), (b"/ext/tools/tools.css", b"tools"),
+        # bundled Files, Flow and Tools name their own sheets too; voice control, off by default, names none. Each address
+        # carries its folder's tag
+        plain = [(re.sub(rb"~[0-9a-f]{12}/", b"/", h), n) for h, n in links]
+        self.assertEqual(plain, [(b"/ext/files/files.css", b"files"), (b"/ext/flow/flow.css", b"flow"), (b"/ext/tools/tools.css", b"tools"),
                                  (b"/ext/narrow/web/narrow.css", b"narrow"), (b"/ext/narrow/web/ok-2.css", b"narrow")])
+        self.assertEqual(self.req("GET", links[1][0].decode())[0], 200)
         self.assertEqual(self.req("GET", "/ext/narrow/web/narrow.css")[0], 200)
         self.assertLess(body.index(links[0][0]), body.index(b"</head>"))
         self.assertGreater(body.index(links[0][0]), body.rindex(b'<link rel="stylesheet" href="/static', 0, body.index(links[0][0])))   # after the core's own

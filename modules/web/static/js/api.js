@@ -594,11 +594,11 @@ const holding = () => unsaved() || pageHolds().length > 0 || awaiting > 0;
 // draw would wait for all the new files (13 s instead of 5 on a slow way). One start is not left as it is: the document is
 // an earlier copy and some of its files, lost from the app's cache, came from the hub of today (pagecache.py marks them)
 // And a plugin switched off or removed must stop, a microphone it holds too: only a reload takes its code off the page.
-// The core's own modules (with a base) are not counted: a hub that has just started may name them a moment later
+// The core's own modules (/mod/) are not counted: a hub that has just started may name them a moment later
 const running = new Set();
 function pluginGone() {
   if (!S.snap.extensions) return false;
-  const now = new Set(S.snap.extensions.filter((e) => !e.base).map((e) => e.name));
+  const now = new Set(S.snap.extensions.filter((e) => !e.base?.startsWith("/mod/")).map((e) => e.name));
   for (const n of now) running.add(n);
   return [...running].some((n) => !now.has(n));
 }

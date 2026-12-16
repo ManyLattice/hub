@@ -3,6 +3,7 @@ asked for again by the page. Before, the plugin was marked as loaded at the firs
 import tests  # noqa: F401
 import json
 import os
+import re
 import unittest
 from unittest import mock
 from urllib.parse import unquote
@@ -27,13 +28,14 @@ class PluginRetry(PageInChrome):
         get, listed = cls.do_GET, web.extensions
 
         def do_GET(h):
-            path = unquote(h.path.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/.%2Flate/main.js too
+            asked = re.sub(r"~[0-9a-f]{12}(?=/)", "", h.path)   # the tag of the plugin's folder (extver.py) is not the point here
+            path = unquote(asked.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/.%2Flate/main.js too
             if self.older and h.path.startswith("/ext/.%2F"):   # a page server from before that address
-                self.asked.append(("older", h.path))
+                self.asked.append(("older", asked))
                 return h.send(404, b'{"error":"no file"}')
             if path.startswith("/ext/late/"):
                 name = path[len("/ext/late/"):]
-                self.asked.append((name, h.path))
+                self.asked.append((name, asked))
                 if self.fail.get(name, 0) > 0:
                     self.fail[name] -= 1
                     return h.send(502, b'{"error":"down"}')
@@ -143,7 +145,7 @@ class PluginRetry(PageInChrome):
         self.fail = {"a.css": 2, "own.css": 2}
         late = "getComputedStyle(document.documentElement).getPropertyValue('--late').trim()"
         got = self.open({"until": f"{COLUMN} === '333px' && {late} === '5px'", "ms": 20000}, {"sleep": 300},
-                        {"eval": "[...document.querySelectorAll('link[data-plugin=late]')].map((l) => l.getAttribute('href'))"},
+                        {"eval": "[...document.querySelectorAll('link[data-plugin=late]')].map((l) => l.getAttribute('href').replace(/~[0-9a-f]{12}(?=\\/)/, ''))"},
                         SEE, {"until": "!!window.__problems", "ms": 3000}, {"eval": "window.__problems"})
         self.assertTrue(got[1]["until"], self.asked)
         self.assertEqual(got[3]["eval"], ["/ext/late/a.css", "/ext/late/own.css", "/ext/late/gone.css"])

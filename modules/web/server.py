@@ -34,7 +34,7 @@ from modules.scheduler.clock import read_status  # noqa: E402
 from core.daemon import default_state_dir  # noqa: E402
 from modules.tailnet import access  # noqa: E402
 from modules.web import attach  # noqa: E402
-from modules.web import apphello, modelentry, pagecache, plainget, preload, refusallog, spokenweb, stream_feed, toolsweb  # noqa: E402 — toolsweb at start: a rollback keeps it
+from modules.web import apphello, extver, modelentry, pagecache, plainget, preload, refusallog, spokenweb, stream_feed, toolsweb  # noqa: E402 — toolsweb at start: a rollback keeps it
 from modules.web import diveweb, linkweb  # noqa: E402 — voice control's ears; a plugin by a GitHub link (spec d3825777)
 from modules.web import stream_delta, stream_lean  # noqa: E402
 from modules.web.settings import reactions_on  # noqa: E402
@@ -1993,7 +1993,7 @@ class Web:
                            "bus_max_bytes": attach.bus_max_bytes(cfg)},   # a file for another hub (spec bus-files)
                 # the threshold after which an idle conversation is compacted (core/parking): the page shows progress toward it
                 **parking.context_limits(cfg, snap.get("sessions") or ()),
-                "extensions": [{"name": e["name"], "main": e["main"], **({"css": e["css"]} if e["css"] else {})}
+                "extensions": [{"name": e["name"], "base": extver.base(e["name"], e["dir"]), "main": e["main"], **({"css": e["css"]} if e["css"] else {})}
                                for e in self.extensions() if e["main"]] + plugins,
                 "plugins": self.plugins(lang), "plugin_api": PLUGIN_API, **self.accounts(), **self.codex_view(cfg),
                 "settings": self.settings_view(cfg, lang),
@@ -3113,7 +3113,7 @@ class Web:
         sheet a second time."""
         import html
         q = lambda x: html.escape(x, quote=True)  # noqa: E731 — the values are already vetted (EXT_NAME, pluginstyle.css_files)
-        sheets = [(e["name"], f"/ext/{e['name']}/{f}") for e in self.extensions() if e["main"] for f in e["css"]]
+        sheets = [(e["name"], f"{extver.base(e['name'], e['dir'])}{f}") for e in self.extensions() if e["main"] for f in e["css"]]
         return "".join(f'<link rel="stylesheet" href="{q(href)}" data-plugin="{q(name)}">\n'
                        for name, href in sheets + modstate.web_styles(self.state_dir))
 
@@ -3557,7 +3557,7 @@ class Web:
                                           extra=FILE_HEADERS)
                 if self.path.startswith("/ext/"):  # page extension files (EXTENDING.md)
                     parts = pagecache.plugin_path(self.path).split("/", 3)
-                    ext = next((e for e in web.extensions() if len(parts) == 4 and e["name"] == parts[2]), None)
+                    ext = next((e for e in web.extensions() if len(parts) == 4 and e["name"] == extver.strip(parts[2])), None)
                     rel = unquote(parts[3]) if ext else ""   # "my clip.mp4" comes as my%20clip.mp4
                     real = os.path.realpath(os.path.join(ext["dir"], rel)) if ext and "\0" not in rel else ""
                     if not real or not real.startswith(os.path.realpath(ext["dir"]) + os.sep) or not os.path.isfile(real):
